@@ -2,6 +2,7 @@
 
 import os
 import sqlite3
+import stat
 from contextlib import closing, contextmanager
 from pathlib import Path
 
@@ -12,10 +13,24 @@ SCHEMA_VERSION = 2
 
 def connect(path=None):
     """Allow creation at an explicit path for initialization and migration."""
-    if path is None:
-        conn = sqlite3.connect(DB_PATH.resolve().as_uri() + "?mode=rw", uri=True)
-    else:
+    if path == ":memory:":
         conn = sqlite3.connect(path)
+    else:
+        target = DB_PATH if path is None else Path(path)
+        if path is not None:
+            try:
+                fd = os.open(target, os.O_CREAT | os.O_EXCL | os.O_RDWR, 0o600)
+            except FileExistsError:
+                pass
+            else:
+                os.close(fd)
+        try:
+            mode = target.lstat().st_mode
+        except OSError as exc:
+            raise sqlite3.OperationalError("Cannot inspect database file") from exc
+        if not stat.S_ISREG(mode) or mode & 0o077:
+            raise RuntimeError(f"Database must be a regular, owner-only file (chmod 600): {target}")
+        conn = sqlite3.connect(target.resolve().as_uri() + "?mode=rw", uri=True)
     conn.execute("PRAGMA foreign_keys = ON")
     return conn
 

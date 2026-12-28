@@ -2,6 +2,7 @@
 
 import datetime
 import logging
+import os
 from pathlib import Path
 
 from telegram import PollAnswer, Update
@@ -15,14 +16,15 @@ from .analysis import (
     last_5_krapula,
 )
 from .lifecycle import HELSINKI, PublicationUncertain, request_poll
+from .safe_logging import Event
 from .storage import delete_poll_answer, get_chat_id_from_poll_id, queue_vote, store_poll_answer
 
 log = logging.getLogger(__name__)
 MEDIA_DIR = Path(__file__).resolve().parent / "assets"
 
 
-def display_name(user):
-    return f"@{user.username}" if user.username else user.full_name
+def named_votes_enabled():
+    return os.environ.get("KRAPOLLI_NAMED_VOTES") == "1"
 
 
 async def is_admin(update: Update) -> bool:
@@ -33,7 +35,10 @@ async def is_admin(update: Update) -> bool:
         return False
     if chat.type == "private":
         return True
-    chat_member = await chat.get_member(user.id)
+    try:
+        chat_member = await chat.get_member(user.id)
+    except TelegramError:
+        return False
 
     return chat_member.status in ["administrator", "creator"]
 
@@ -51,7 +56,7 @@ async def post_krapolli(update, context, *, force=False):
     try:
         posted = await request_poll(context.bot, update.effective_chat.id, force=force)
     except PublicationUncertain:
-        log.error("Poll publication needs operator review. Run recovery.py list offline.")
+        log.error(Event.PUBLICATION)
         await update.effective_message.reply_text(
             "Kyselyn julkaisu täytyy tarkistaa. Uudet julkaisut on estetty tarkistuksen ajaksi.")
         return
@@ -76,17 +81,20 @@ async def log_poll_answer(update: Update, context: ContextTypes.DEFAULT_TYPE) ->
         return
     timestamp = datetime.datetime.now(HELSINKI).strftime('%Y-%m-%d %H:%M:%S')
     option = answer.option_ids[0] if answer.option_ids else None
+    named = named_votes_enabled()
+    username = (user.username or "") if named else ""
     chat_id = get_chat_id_from_poll_id(answer.poll_id)
     if chat_id is None:
-        queue_vote(answer.poll_id, user.id, option, user.username or "", timestamp)
-        log.warning("Queued an unrouted poll event. Inspect with recovery.py list offline.")
+        queue_vote(answer.poll_id, user.id, option, username, timestamp)
+        log.warning(Event.UNROUTED)
         return
     if option is None:
         delete_poll_answer(answer.poll_id, chat_id, user.id)
         return
-    store_poll_answer(answer.poll_id, chat_id, option, timestamp, user.username or "", user.id)
+    store_poll_answer(answer.poll_id, chat_id, option, timestamp, username, user.id)
     if option == 5:
-        await context.bot.send_message(chat_id, f"{display_name(user)} selitä")
+        prompt = f"@{username} selitä" if username else "Vitonen! Selitä."
+        await context.bot.send_message(chat_id, prompt)
 
 
 async def help(update: Update, context: ContextTypes.DEFAULT_TYPE):
@@ -125,7 +133,10 @@ async def last_mega_krapula(update: Update, context: ContextTypes.DEFAULT_TYPE):
     chat_id = update.effective_chat.id
     timestamp, username = last_5_krapula(chat_id)
     if timestamp:
-        await update.effective_message.reply_text(f"Viimeisin 5 krapula oli käyttäjältä {username or 'tuntematon'} ajassa {timestamp}")
+        if named_votes_enabled() and username:
+            await update.effective_message.reply_text(f"Viimeisin 5 krapula oli käyttäjältä {username} ajassa {timestamp}")
+        else:
+            await update.effective_message.reply_text(f"Viimeisin 5 krapula oli {timestamp[:10]}.")
     else:
         await update.effective_message.reply_text("Vitosista ei löytynyt aikaleimallisia vastauksia.")
 

@@ -37,21 +37,19 @@ Run commands from the repository root. `python3 -m krapollibot` and the existing
     ```bash
     python3 -m venv .venv
     . .venv/bin/activate
-    python3 -m pip install -r requirements.txt
+    python3 -m pip install --require-hashes -r requirements.lock
     ```
 
-2. Create `bot_token.py` in the repository root and keep it out of version control.
-
-    ```python
-    BOT_TOKEN = "YOUR_TELEGRAM_BOT_TOKEN"
-    ```
+2. Store the BotFather token on one line in a private file outside the checkout
+   (mode `0600`). Set `KRAPOLLI_TOKEN_FILE` to its absolute path or provide the
+   systemd credential `bot_token`. Tests and offline tools need no token.
 
 ### Running the Bot
 
 For a **new, empty installation only**, create the SQLite database once.
 For an existing CSV installation follow the [Raspberry Pi upgrade plan](docs/RASPI_MIGRATION.md).
 Set `KRAPOLLI_DATA_DIR` to an existing private absolute directory. It defaults
-to the repository root, regardless of the working directory. The bot expects an initialized `krapolli.sqlite3`.
+to the repository root. Use a private directory outside the checkout for deployments. The bot expects an initialized `krapolli.sqlite3` with owner-only permissions (0600).
 
 ```bash
 python3 migrate.py --empty --output "${KRAPOLLI_DATA_DIR:-$PWD}/krapolli.sqlite3"

@@ -8,3 +8,17 @@ bot_token.py
 *.db
 *.db-*
 .venv/
+*.py[cod]
+auth.py
+last_ids.txt
+.env
+.env.*
+bot_token
+*.token
+*.pem
+*.key
+*.log
+*.bak
+*.dump
+secrets/
+backups/

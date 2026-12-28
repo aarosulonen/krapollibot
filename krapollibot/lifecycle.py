@@ -6,6 +6,7 @@ from zoneinfo import ZoneInfo
 
 from telegram.error import BadRequest, ChatMigrated, Forbidden, InvalidToken, RetryAfter, TelegramError
 
+from .safe_logging import Event
 from .storage import (
     active_polls, begin_publication, cancel_publication, close_poll, legacy_due,
     mark_legacy_due, pending_publications, record_poll,
@@ -60,7 +61,7 @@ async def _publish(bot, chat, day):
     try:
         await bot.pin_chat_message(chat, message.message_id, disable_notification=True)
     except TelegramError:
-        log.warning("Could not pin poll", exc_info=True)
+        log.warning(Event.PIN)
 
 
 async def request_poll(bot, chat, *, force=False):
@@ -97,7 +98,7 @@ async def reconcile(bot, *, now=None, previous=None):
                 mark_legacy_due(chat, polls[chat][0])
                 due.add(chat)
             except Exception:
-                log.exception("Could not save legacy closure for chat %s", chat)
+                log.error(Event.LEGACY)
         for chat, (_, posted) in polls.items():
             if chat in blocked:
                 continue
@@ -105,4 +106,4 @@ async def reconcile(bot, *, now=None, previous=None):
                 if chat in due or "" < posted < day:
                     await _close(bot, chat, polls)
             except Exception:
-                log.exception("Poll maintenance failed for chat %s, retrying next minute", chat)
+                log.error(Event.MAINTENANCE)

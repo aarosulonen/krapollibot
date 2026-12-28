@@ -1,8 +1,7 @@
 # Raspberry Pi migration from CSV to SQLite
 
 Run this procedure on the Pi during an agreed maintenance window. Use the
-latest state of the stopped service. Leave the previously supplied production
-backup untouched. Keep credentials, data and logs private.
+latest state of the stopped service. Keep credentials, data and logs private.
 
 ## 1. Prepare and rehearse
 
@@ -13,8 +12,12 @@ backup untouched. Keep credentials, data and logs private.
   permissions and timers for rollback. Keep the token out of command output.
 - Install the new release and dependencies separately. Include the entire
   `krapollibot/` package, `tests/` and root launchers. Preserve the old release
-  and environment. Give the new service secure access to the existing
-  `bot_token.py`. Tests and offline tools run without it.
+  and environment. Install with `"$PY" -m pip install --require-hashes -r requirements.lock`.
+  Set `LoadCredential=bot_token:/etc/krapollibot/bot_token` in the systemd
+  service or set `KRAPOLLI_TOKEN_FILE` to the absolute path of a private
+  token file. Tests and offline tools run without credentials.
+  Verify the service owns the private database
+  file (0600) and its directory (0700).
 - Run Bash as the service account. Set the variables below before running the
   commands. Use absolute paths and private directories with mode `0700` on a
   local filesystem that supports hard links. Allow disk space for the archive,

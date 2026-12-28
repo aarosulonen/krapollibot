@@ -1,3 +1,5 @@
+import inspect
+import os
 import unittest
 from types import SimpleNamespace
 from unittest.mock import ANY, AsyncMock, patch
@@ -7,8 +9,15 @@ from telegram import PollAnswer, User
 from krapollibot import app, handlers
 
 
+def poll_answer(options, **voter):
+    if "option_persistent_ids" in inspect.signature(PollAnswer).parameters:
+        voter["option_persistent_ids"] = [f"option-{index}" for index in options]
+    return PollAnswer("p", options, **voter)
+
+
 class HandlerTests(unittest.IsolatedAsyncioTestCase):
     def setUp(self):
+        self.enterContext(patch.dict(os.environ, {"KRAPOLLI_NAMED_VOTES": "0"}))
         self.user = User(42, "Testi", False)
         self.context = SimpleNamespace(bot=AsyncMock())
         self.update = SimpleNamespace(
@@ -44,30 +53,44 @@ class HandlerTests(unittest.IsolatedAsyncioTestCase):
         with patch.object(handlers, "get_chat_id_from_poll_id", return_value=None) as lookup, \
              patch.object(handlers, "queue_vote") as queue, \
              patch.object(handlers, "store_poll_answer") as store:
-            self.update.poll_answer = PollAnswer("p", [5], voter_chat=SimpleNamespace(id=-1))
+            self.update.poll_answer = poll_answer([5], voter_chat=SimpleNamespace(id=-1))
             await handlers.log_poll_answer(self.update, self.context)
             lookup.assert_not_called()
             queue.assert_not_called()
-            self.update.poll_answer = PollAnswer("p", [5], user=self.user)
+            self.update.poll_answer = poll_answer([5], user=self.user)
             with self.assertLogs(handlers.log):
                 await handlers.log_poll_answer(self.update, self.context)
                 queue.assert_called_once_with("p", 42, 5, "", ANY)
-                self.update.poll_answer = PollAnswer("p", [], user=self.user)
+                self.update.poll_answer = poll_answer([], user=self.user)
                 await handlers.log_poll_answer(self.update, self.context)
                 queue.assert_called_with("p", 42, None, "", ANY)
             store.assert_not_called()
             self.context.bot.send_message.assert_not_awaited()
 
     async def test_vote_without_username(self):
-        self.update.poll_answer = PollAnswer("p", [5], user=self.user)
+        self.update.poll_answer = poll_answer([5], user=self.user)
         with patch.object(handlers, "get_chat_id_from_poll_id", return_value=-12), \
              patch.object(handlers, "store_poll_answer") as store:
             await handlers.log_poll_answer(self.update, self.context)
             store.assert_called_once_with("p", -12, 5, ANY, "", 42)
-            self.context.bot.send_message.assert_awaited_once_with(-12, "Testi selitä")
+            self.context.bot.send_message.assert_awaited_once_with(-12, "Vitonen! Selitä.")
+
+    async def test_vote_privacy(self):
+        self.update.poll_answer = poll_answer([5], user=User(42, "Example", False, username="private"))
+        with patch.object(handlers, "get_chat_id_from_poll_id", return_value=-12), \
+                patch.object(handlers, "store_poll_answer") as store:
+            await handlers.log_poll_answer(self.update, self.context)
+            store.assert_called_once_with("p", -12, 5, ANY, "", 42)
+            self.context.bot.send_message.assert_awaited_once_with(-12, "Vitonen! Selitä.")
+            with patch.dict(os.environ, {"KRAPOLLI_NAMED_VOTES": "1"}):
+                await handlers.log_poll_answer(self.update, self.context)
+                self.context.bot.send_message.assert_awaited_with(-12, "@private selitä")
+        with patch.object(handlers, "last_5_krapula", return_value=("2026-01-02 12:00:00", "private")):
+            await handlers.last_mega_krapula(self.update, self.context)
+            self.update.effective_message.reply_text.assert_awaited_once_with("Viimeisin 5 krapula oli 2026-01-02.")
 
     async def test_retraction(self):
-        self.update.poll_answer = PollAnswer("p", [], user=self.user)
+        self.update.poll_answer = poll_answer([], user=self.user)
         with patch.object(handlers, "get_chat_id_from_poll_id", return_value=-12), \
              patch.object(handlers, "delete_poll_answer") as delete, \
              patch.object(handlers, "store_poll_answer") as store:

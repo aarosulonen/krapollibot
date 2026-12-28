@@ -1,1 +1,2 @@
-python-telegram-bot>=20.8,<23
+# Direct dependency for resolving updates. Install requirements.lock for deployment.
+python-telegram-bot==22.8
