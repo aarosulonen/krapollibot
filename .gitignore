@@ -1,3 +1,10 @@
 *.csv
 __pycache__/
 bot_token.py
+*.sqlite3
+*.sqlite3-*
+*.sqlite
+*.sqlite-*
+*.db
+*.db-*
+.venv/

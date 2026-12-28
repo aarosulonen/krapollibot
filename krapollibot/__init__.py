@@ -1,0 +1,1 @@
+"""Krapollibot Telegram application."""
