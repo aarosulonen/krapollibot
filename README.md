@@ -57,13 +57,26 @@ python3 Sanuli_bot.py
 
 ## Usage
 
-Add the bot to your Telegram group to start creating and managing polls. 
+Add the bot to your Telegram group and send `/krapolli` to start a poll.
+The poll day starts at 08:00 Helsinki time. The bot automatically closes
+expired polls and retries failed closures. Someone in the group must send
+a command to start the next poll.
 
-Use `/krapolli` to create the daily poll. An admin can use `/force_poll` to
-close the current poll and create a replacement. If closing fails, the old
-poll stays tracked and no replacement is sent. The daily boundary is 08:00
-Europe/Helsinki. Maintenance closes expired polls and retries failed closures.
-`/start` displays instructions.
+Polls are public within the group. When someone votes 5, the bot replies
+`@username selitä`. If the voter has no username, it uses their full name.
+
+| Command | What it does |
+| --- | --- |
+| `/krapolli` | Post the daily poll unless one is already active for today. |
+| `/force_poll` | Close the current poll and post a new one (group admins only). If closing fails, the bot keeps tracking the old poll and sends no replacement. |
+| `/meitsi` | Show the average and count of your nonzero votes in this chat. |
+| `/putki` | Show your longest streak of consecutive days with a nonzero vote in this chat. |
+| `/eka_krapula` | Show the average time of day of the first nonzero vote in each poll. |
+| `/milloinviimeks5` | Show the latest dated vote of 5 and the voter's username, or `tuntematon` if unavailable. |
+| `/start` | Show instructions. |
+| `/current_time` | Show the current Helsinki time. |
+| `/help` | Send a cat photo. |
+| `/moro` | Send a sound clip. |
 
 ## Data Storage
 
@@ -71,6 +84,12 @@ Run one bot process per database. SQLite stores groups, polls and
 votes. The active message and Telegram poll ID of each new poll are committed
 together. Closed poll IDs remain available for delayed votes. Each identified
 user has at most one current vote per poll. A retraction removes that vote.
+
+The bot stores Telegram user IDs for personal statistics. By default, it
+leaves the username field empty on new votes. Set `KRAPOLLI_NAMED_VOTES=1`
+to save usernames with votes. This setting does not affect the immediate
+reply to a 5. When a vote has no saved username, `/milloinviimeks5` uses
+the stored user ID to look up the current username on Telegram if possible.
 
 The offline importer reads `answers_data.csv`, `registered_groups.csv`,
 `last_polls.csv` and `poll_id_to_chat_id.csv`. The original files stay untouched.
