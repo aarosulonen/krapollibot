@@ -69,12 +69,11 @@ def calculate_average_option_for_user(chat_id, user_id, username=None):
 
 def last_5_krapula(chat_id):
     latest = None
-    result = (None, None, None)
+    result = (None, None)
     for row, option, timestamp in _answers(chat_id):
         if timestamp is not None and option == 5 and (latest is None or timestamp >= latest):
             latest = timestamp
-            user_id = int(row[5]) if len(row) > 5 and row[5] else None
-            result = (row[3], row[4], user_id)
+            result = (row[3], row[4])
     return result
 
 

@@ -85,11 +85,11 @@ votes. The active message and Telegram poll ID of each new poll are committed
 together. Closed poll IDs remain available for delayed votes. Each identified
 user has at most one current vote per poll. A retraction removes that vote.
 
-The bot stores Telegram user IDs for personal statistics. By default, it
-leaves the username field empty on new votes. Set `KRAPOLLI_NAMED_VOTES=1`
-to save usernames with votes. This setting does not affect the immediate
-reply to a 5. When a vote has no saved username, `/milloinviimeks5` uses
-the stored user ID to look up the current username on Telegram if possible.
+The bot stores the voter's Telegram user ID and their username at the time
+of the vote, if available. `/milloinviimeks5` reads the saved username
+without requesting group member details or requiring bot admin rights.
+It shows `tuntematon` for votes with no saved username, including older votes
+recorded while username storage was disabled.
 
 The offline importer reads `answers_data.csv`, `registered_groups.csv`,
 `last_polls.csv` and `poll_id_to_chat_id.csv`. The original files stay untouched.
