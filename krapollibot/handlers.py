@@ -23,7 +23,7 @@ log = logging.getLogger(__name__)
 MEDIA_DIR = Path(__file__).resolve().parent / "assets"
 
 
-def named_votes_enabled():
+def username_storage_enabled():
     return os.environ.get("KRAPOLLI_NAMED_VOTES") == "1"
 
 
@@ -81,8 +81,7 @@ async def log_poll_answer(update: Update, context: ContextTypes.DEFAULT_TYPE) ->
         return
     timestamp = datetime.datetime.now(HELSINKI).strftime('%Y-%m-%d %H:%M:%S')
     option = answer.option_ids[0] if answer.option_ids else None
-    named = named_votes_enabled()
-    username = (user.username or "") if named else ""
+    username = (user.username or "") if username_storage_enabled() else ""
     chat_id = get_chat_id_from_poll_id(answer.poll_id)
     if chat_id is None:
         queue_vote(answer.poll_id, user.id, option, username, timestamp)
@@ -93,8 +92,8 @@ async def log_poll_answer(update: Update, context: ContextTypes.DEFAULT_TYPE) ->
         return
     store_poll_answer(answer.poll_id, chat_id, option, timestamp, username, user.id)
     if option == 5:
-        prompt = f"@{username} selitä" if username else "Vitonen! Selitä."
-        await context.bot.send_message(chat_id, prompt)
+        name = f"@{user.username}" if user.username else user.full_name
+        await context.bot.send_message(chat_id, f"{name} selitä")
 
 
 async def help(update: Update, context: ContextTypes.DEFAULT_TYPE):
@@ -131,12 +130,16 @@ async def personal_stats(update: Update, context: ContextTypes.DEFAULT_TYPE):
 
 async def last_mega_krapula(update: Update, context: ContextTypes.DEFAULT_TYPE):
     chat_id = update.effective_chat.id
-    timestamp, username = last_5_krapula(chat_id)
+    timestamp, username, user_id = last_5_krapula(chat_id)
     if timestamp:
-        if named_votes_enabled() and username:
-            await update.effective_message.reply_text(f"Viimeisin 5 krapula oli käyttäjältä {username} ajassa {timestamp}")
-        else:
-            await update.effective_message.reply_text(f"Viimeisin 5 krapula oli {timestamp[:10]}.")
+        if not username and user_id:
+            try:
+                member = await context.bot.get_chat_member(chat_id, user_id)
+                username = member.user.username
+            except TelegramError:
+                pass
+        await update.effective_message.reply_text(
+            f"Viimeisin 5 krapula oli käyttäjältä {username or 'tuntematon'} ajassa {timestamp}")
     else:
         await update.effective_message.reply_text("Vitosista ei löytynyt aikaleimallisia vastauksia.")
 

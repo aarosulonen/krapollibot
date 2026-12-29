@@ -5,6 +5,7 @@ from types import SimpleNamespace
 from unittest.mock import ANY, AsyncMock, patch
 
 from telegram import PollAnswer, User
+from telegram.error import TelegramError
 
 from krapollibot import app, handlers
 
@@ -73,7 +74,7 @@ class HandlerTests(unittest.IsolatedAsyncioTestCase):
              patch.object(handlers, "store_poll_answer") as store:
             await handlers.log_poll_answer(self.update, self.context)
             store.assert_called_once_with("p", -12, 5, ANY, "", 42)
-            self.context.bot.send_message.assert_awaited_once_with(-12, "Vitonen! Selitä.")
+            self.context.bot.send_message.assert_awaited_once_with(-12, "Testi selitä")
 
     async def test_vote_privacy(self):
         self.update.poll_answer = poll_answer([5], user=User(42, "Example", False, username="private"))
@@ -81,13 +82,23 @@ class HandlerTests(unittest.IsolatedAsyncioTestCase):
                 patch.object(handlers, "store_poll_answer") as store:
             await handlers.log_poll_answer(self.update, self.context)
             store.assert_called_once_with("p", -12, 5, ANY, "", 42)
-            self.context.bot.send_message.assert_awaited_once_with(-12, "Vitonen! Selitä.")
+            self.context.bot.send_message.assert_awaited_once_with(-12, "@private selitä")
             with patch.dict(os.environ, {"KRAPOLLI_NAMED_VOTES": "1"}):
                 await handlers.log_poll_answer(self.update, self.context)
                 self.context.bot.send_message.assert_awaited_with(-12, "@private selitä")
-        with patch.object(handlers, "last_5_krapula", return_value=("2026-01-02 12:00:00", "private")):
+
+    async def test_latest_five_looks_up_unsaved_username(self):
+        stamp = "2026-01-02 12:00:00"
+        lookup = self.context.bot.get_chat_member
+        lookup.return_value.user.username = "example"
+        with patch.object(handlers, "last_5_krapula", return_value=(stamp, "", 42)):
             await handlers.last_mega_krapula(self.update, self.context)
-            self.update.effective_message.reply_text.assert_awaited_once_with("Viimeisin 5 krapula oli 2026-01-02.")
+            lookup.assert_awaited_once_with(12, 42)
+            reply = self.update.effective_message.reply_text
+            reply.assert_awaited_once_with(f"Viimeisin 5 krapula oli käyttäjältä example ajassa {stamp}")
+            lookup.side_effect = TelegramError("Unavailable")
+            await handlers.last_mega_krapula(self.update, self.context)
+            reply.assert_awaited_with(f"Viimeisin 5 krapula oli käyttäjältä tuntematon ajassa {stamp}")
 
     async def test_retraction(self):
         self.update.poll_answer = poll_answer([], user=self.user)

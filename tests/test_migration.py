@@ -59,7 +59,7 @@ class MigrationTests(unittest.TestCase):
         self.assertEqual(storage.get_chat_id_from_poll_id("c"), -2)
         self.assertEqual(analysis.calculate_average_option_for_user(-1, 8), (4, 1))
         self.assertEqual(analysis.calculate_average_option_for_user(-1, 0), (None, None))
-        self.assertEqual(analysis.last_5_krapula(-1), (stamp, "one"))
+        self.assertEqual(analysis.last_5_krapula(-1), (stamp, "one", None))
         storage.delete_poll_answer("a", -1, 0)
         storage.store_poll_answer("a", -1, 1, stamp, "changed", 8)
         storage.delete_poll_answer("b", -1, 8)
