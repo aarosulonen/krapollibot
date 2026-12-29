@@ -17,7 +17,7 @@ Krapollibot is a Telegram bot designed to manage and analyze polls in group chat
 - `krapollibot/lifecycle.py`, `storage.py` and `analysis.py` manage polls, SQLite and statistics.
 - `krapollibot/tools/` contains the offline importer, independent audit and recovery tools.
 - `krapollibot/assets/` contains the image and audio used by commands.
-- `tests/` contains isolated regression tests. Deployment instructions are in `docs/`.
+- `tests/` contains isolated regression tests.
 
 Run commands from the repository root. `python3 -m krapollibot` and the existing
 `python3 Sanuli_bot.py` start the same application. The root scripts
@@ -47,7 +47,6 @@ Run commands from the repository root. `python3 -m krapollibot` and the existing
 ### Running the Bot
 
 For a **new, empty installation only**, create the SQLite database once.
-For an existing CSV installation follow the [Raspberry Pi upgrade plan](docs/RASPI_MIGRATION.md).
 Set `KRAPOLLI_DATA_DIR` to an existing private absolute directory. It defaults
 to the repository root. Use a private directory outside the checkout for deployments. The bot expects an initialized `krapolli.sqlite3` with owner-only permissions (0600).
 
@@ -82,9 +81,7 @@ The archive is a snapshot and does not change when a live vote is retracted.
 User ID zero and missing IDs represent unknown users. Their votes can count
 in group statistics but never identify an account. Missing times stay unknown.
 Undated votes with a known user count for personal totals and averages only.
-File modification times are never used. Import only after all polls close.
-Missing or conflicting records can block activation. Follow the
-[offline verification and recovery procedure](docs/RASPI_MIGRATION.md).
+File modification times are never used.
 An uncertain send blocks further sends to that chat until reviewed. Votes
 and retractions without a known route are queued for verified recovery.
 
